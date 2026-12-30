@@ -222,7 +222,7 @@ mod tests {
 
         let result = authorize_invoice(&user, &invoice, "approve", false);
 
-        assert_eq!(result.unwrap(), true);
+        assert_eq!(result.unwrap(), false);
     }
 }
 

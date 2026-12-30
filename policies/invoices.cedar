@@ -22,6 +22,7 @@ permit (
 )
 when
 {
+  resource.status == "pending" &&
   (principal.role == "Manager" || principal.role == "Finance") &&
   (resource.amount <= 5000 || context.mfa_verified)
 };
