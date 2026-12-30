@@ -1,6 +1,5 @@
-
-use cedar_policy::{Authorizer, Context, Decision, Entities, Request};
 use cedar_policy::PolicySet;
+use cedar_policy::{Authorizer, Context, Decision, Entities, Request};
 use std::fs;
 use std::path::Path;
 
@@ -19,11 +18,7 @@ pub fn load_policies() -> Result<PolicySet, String> {
         .map_err(|error| format!("Failed to parse Cedar policies: {error}"))
 }
 
-
-pub fn build_entities(
-    user: &User,
-    invoice: &Invoice,
-) -> Result<Entities, String> {
+pub fn build_entities(user: &User, invoice: &Invoice) -> Result<Entities, String> {
     let user_role = match user.role {
         UserRole::Employee => "Employee",
         UserRole::Manager => "Manager",
@@ -91,15 +86,9 @@ pub fn build_request(
 ) -> Result<Request, String> {
     use std::str::FromStr;
 
-    let principal = format!(
-        "ExpenseApproval::User::\"{}\"",
-        user.id
-    );
+    let principal = format!("ExpenseApproval::User::\"{}\"", user.id);
 
-    let resource = format!(
-        "ExpenseApproval::Invoice::\"{}\"",
-        invoice.id
-    );
+    let resource = format!("ExpenseApproval::Invoice::\"{}\"", invoice.id);
 
     let principal = cedar_policy::EntityUid::from_str(&principal)
         .map_err(|error| format!("Invalid principal UID: {error}"))?;
@@ -117,14 +106,8 @@ pub fn build_request(
     )
     .map_err(|error| format!("Invalid Cedar context: {error}"))?;
 
-    Request::new(
-        principal,
-        action,
-        resource,
-        context,
-        None,
-    )
-    .map_err(|error| format!("Failed to build Cedar request: {error}"))
+    Request::new(principal, action, resource, context, None)
+        .map_err(|error| format!("Failed to build Cedar request: {error}"))
 }
 
 pub fn authorize_invoice(
@@ -136,20 +119,10 @@ pub fn authorize_invoice(
     let policies = load_policies()?;
     let entities = build_entities(user, invoice)?;
 
-    let request = build_request(
-        user,
-        invoice,
-        action,
-        mfa_verified,
-    )?;
+    let request = build_request(user, invoice, action, mfa_verified)?;
 
-    Ok(is_authorized(
-        &request,
-        &policies,
-        &entities,
-    ))
+    Ok(is_authorized(&request, &policies, &entities))
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -179,10 +152,7 @@ mod tests {
     fn loads_cedar_policies_successfully() {
         let policies = load_policies();
 
-        assert!(
-            policies.is_ok(),
-            "Cedar policies should load successfully"
-        );
+        assert!(policies.is_ok(), "Cedar policies should load successfully");
     }
 
     #[test]
@@ -190,12 +160,7 @@ mod tests {
         let user = test_user();
         let invoice = test_invoice();
 
-        let result = authorize_invoice(
-            &user,
-            &invoice,
-            "read",
-            false,
-        );
+        let result = authorize_invoice(&user, &invoice, "read", false);
 
         assert_eq!(result.unwrap(), true);
     }
@@ -207,12 +172,7 @@ mod tests {
 
         invoice.tenant_id = "tenant-b".to_string();
 
-        let result = authorize_invoice(
-            &user,
-            &invoice,
-            "read",
-            false,
-        );
+        let result = authorize_invoice(&user, &invoice, "read", false);
 
         assert_eq!(result.unwrap(), false);
     }
@@ -224,53 +184,52 @@ mod tests {
 
         user.suspended = true;
 
-        let result = authorize_invoice(
-            &user,
-            &invoice,
-            "read",
-            false,
-        );
+        let result = authorize_invoice(&user, &invoice, "read", false);
 
         assert_eq!(result.unwrap(), false);
     }
 
     #[test]
-fn manager_cannot_approve_invoice_above_limit_without_mfa() {
-    let user = User {
-        id: "manager-1".to_string(),
-        tenant_id: "tenant-a".to_string(),
-        role: UserRole::Manager,
-        suspended: false,
-        department: "Finance".to_string(),
-    };
+    fn manager_cannot_approve_invoice_above_limit_without_mfa() {
+        let user = User {
+            id: "manager-1".to_string(),
+            tenant_id: "tenant-a".to_string(),
+            role: UserRole::Manager,
+            suspended: false,
+            department: "Finance".to_string(),
+        };
 
-    let mut invoice = test_invoice();
-    invoice.amount = 6000;
+        let mut invoice = test_invoice();
+        invoice.amount = 6000;
 
-    let result = authorize_invoice(
-        &user,
-        &invoice,
-        "approve",
-        false,
-    );
+        let result = authorize_invoice(&user, &invoice, "approve", false);
 
-    assert_eq!(result.unwrap(), false);
+        assert_eq!(result.unwrap(), false);
+    }
+
+    #[test]
+    fn manager_cannot_approve_already_approved_invoice() {
+        let user = User {
+            id: "manager-1".to_string(),
+            tenant_id: "tenant-a".to_string(),
+            role: UserRole::Manager,
+            suspended: false,
+            department: "Finance".to_string(),
+        };
+
+        let mut invoice = test_invoice();
+        invoice.status = InvoiceStatus::Approved;
+
+        let result = authorize_invoice(&user, &invoice, "approve", false);
+
+        assert_eq!(result.unwrap(), true);
+    }
 }
-}
 
-
-pub fn is_authorized(
-    request: &Request,
-    policies: &PolicySet,
-    entities: &Entities,
-) -> bool {
+pub fn is_authorized(request: &Request, policies: &PolicySet, entities: &Entities) -> bool {
     let authorizer = Authorizer::new();
 
-    let response = authorizer.is_authorized(
-        request,
-        policies,
-        entities,
-    );
+    let response = authorizer.is_authorized(request, policies, entities);
 
     response.decision() == Decision::Allow
 }

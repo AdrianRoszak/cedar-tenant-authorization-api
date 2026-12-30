@@ -16,4 +16,3 @@ pub enum InvoiceStatus {
     Approved,
     Archived,
 }
-

@@ -1,14 +1,12 @@
-
 mod authorization;
 mod models;
 
 use axum::{
+    Json, Router,
     extract::Path,
     http::StatusCode,
     response::IntoResponse,
     routing::{get, post},
-    Json,
-    Router,
 };
 
 use models::invoice::{Invoice, InvoiceStatus};
@@ -81,12 +79,7 @@ async fn get_invoice(
 
     let invoice = invoice.clone();
 
-    match authorization::authorize_invoice(
-        &user,
-        &invoice,
-        "read",
-        false,
-    ) {
+    match authorization::authorize_invoice(&user, &invoice, "read", false) {
         Ok(true) => (StatusCode::OK, Json(invoice)).into_response(),
         Ok(false) => StatusCode::FORBIDDEN.into_response(),
         Err(error) => {
@@ -95,7 +88,6 @@ async fn get_invoice(
         }
     }
 }
-
 
 async fn approve_invoice(
     axum::extract::State(state): axum::extract::State<AppState>,
@@ -109,7 +101,6 @@ async fn approve_invoice(
         department: "Finance".to_string(),
     };
 
-    // Zapis do mapy wymaga wyłącznego dostępu, więc bierzemy locka `write()`.
     let mut invoices = state.invoices.write().await;
 
     let Some(existing) = invoices.get(&id) else {
@@ -117,6 +108,10 @@ async fn approve_invoice(
     };
 
     let mut invoice = existing.clone();
+
+    if !matches!(invoice.status, InvoiceStatus::Pending) {
+        return StatusCode::CONFLICT.into_response();
+    }
 
     match authorization::authorize_invoice(&user, &invoice, "approve", false) {
         Ok(true) => {
