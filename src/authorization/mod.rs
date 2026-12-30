@@ -243,6 +243,43 @@ mod tests {
 
         assert_eq!(result.unwrap(), true);
     }
+
+    #[test]
+    fn finance_can_approve_pending_invoice_within_limit() {
+        let user = User {
+            id: "finance-1".to_string(),
+            tenant_id: "tenant-a".to_string(),
+            role: UserRole::Finance,
+            suspended: false,
+            department: "Finance".to_string(),
+        };
+
+        let mut invoice = test_invoice();
+        invoice.amount = 3000;
+        invoice.status = InvoiceStatus::Pending;
+
+        let result = authorize_invoice(&user, &invoice, "approve", false);
+
+        assert_eq!(result.unwrap(), true);
+    }
+
+    #[test]
+    fn manager_cannot_approve_archived_invoice() {
+        let user = User {
+            id: "manager-1".to_string(),
+            tenant_id: "tenant-a".to_string(),
+            role: UserRole::Manager,
+            suspended: false,
+            department: "Finance".to_string(),
+        };
+
+        let mut invoice = test_invoice();
+        invoice.status = InvoiceStatus::Archived;
+
+        let result = authorize_invoice(&user, &invoice, "approve", false);
+
+        assert_eq!(result.unwrap(), false);
+    }
 }
 
 pub fn is_authorized(request: &Request, policies: &PolicySet, entities: &Entities) -> bool {

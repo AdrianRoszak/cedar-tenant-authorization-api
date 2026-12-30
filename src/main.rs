@@ -19,6 +19,7 @@ use tokio::sync::RwLock;
 #[derive(Clone)]
 struct AppState {
     invoices: Arc<RwLock<HashMap<String, Invoice>>>,
+    users: Arc<HashMap<String, User>>,
 }
 
 #[tokio::main]
@@ -41,14 +42,71 @@ async fn main() {
         Invoice {
             id: "invoice-2".to_string(),
             tenant_id: "tenant-a".to_string(),
-            owner: "bob".to_string(),
+            owner: "dave".to_string(),
             amount: 7000,
             status: InvoiceStatus::Pending,
         },
     );
 
+    invoices.insert(
+        "invoice-3".to_string(),
+        Invoice {
+            id: "invoice-3".to_string(),
+            tenant_id: "tenant-a".to_string(),
+            owner: "alice".to_string(),
+            amount: 2500,
+            status: InvoiceStatus::Archived,
+        },
+    );
+
+    let mut users = HashMap::new();
+    users.insert(
+        "alice".to_string(),
+        User {
+            id: "alice".to_string(),
+            tenant_id: "tenant-a".to_string(),
+            role: UserRole::Employee,
+            suspended: false,
+            department: "Finance".to_string(),
+        },
+    );
+
+    users.insert(
+        "dave".to_string(),
+        User {
+            id: "dave".to_string(),
+            tenant_id: "tenant-a".to_string(),
+            role: UserRole::Employee,
+            suspended: false,
+            department: "Finance".to_string(),
+        },
+    );
+
+    users.insert(
+        "bob".to_string(),
+        User {
+            id: "bob".to_string(),
+            tenant_id: "tenant-a".to_string(),
+            role: UserRole::Finance,
+            suspended: false,
+            department: "Finance".to_string(),
+        },
+    );
+
+    users.insert(
+        "cloe".to_string(),
+        User {
+            id: "cloe".to_string(),
+            tenant_id: "tenant-a".to_string(),
+            role: UserRole::Manager,
+            suspended: false,
+            department: "Finance".to_string(),
+        },
+    );
+
     let state = AppState {
         invoices: Arc::new(RwLock::new(invoices)),
+        users: Arc::new(users),
     };
 
     let app = Router::new()
@@ -70,16 +128,26 @@ async fn health_check() -> &'static str {
     "OK"
 }
 
+fn acting_user(
+    state: &AppState,
+    headers: &axum::http::HeaderMap,
+    default_id: &str,
+) -> Option<User> {
+    let id = headers
+        .get("x-user-id")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or(default_id);
+
+    state.users.get(id).cloned()
+}
+
 async fn get_invoice(
     axum::extract::State(state): axum::extract::State<AppState>,
     Path(id): Path<String>,
+    headers: axum::http::HeaderMap,
 ) -> impl IntoResponse {
-    let user = User {
-        id: "alice".to_string(),
-        tenant_id: "tenant-a".to_string(),
-        role: UserRole::Employee,
-        suspended: false,
-        department: "Finance".to_string(),
+    let Some(user) = acting_user(&state, &headers, "alice") else {
+        return StatusCode::UNAUTHORIZED.into_response();
     };
 
     let invoices = state.invoices.read().await;
@@ -105,12 +173,8 @@ async fn approve_invoice(
     Path(id): Path<String>,
     headers: axum::http::HeaderMap,
 ) -> impl IntoResponse {
-    let user = User {
-        id: "manager-1".to_string(),
-        tenant_id: "tenant-a".to_string(),
-        role: UserRole::Manager,
-        suspended: false,
-        department: "Finance".to_string(),
+    let Some(user) = acting_user(&state, &headers, "Cloe") else {
+        return StatusCode::UNAUTHORIZED.into_response();
     };
 
     let mut invoices = state.invoices.write().await;

@@ -50,31 +50,45 @@ Seeded data:
 | invoice | tenant | owner | amount | status |
 | --- | --- | --- | --- | --- |
 | `invoice-1` | tenant-a | alice | 1000 | draft |
-| `invoice-2` | tenant-a | bob | 7000 | pending |
+| `invoice-2` | tenant-a | dave | 7000 | pending |
+| `invoice-3` | tenant-a | alice | 2500 | archived |
 
-`GET` acts as `alice` (Employee), `POST .../approve` acts as `manager-1` (Manager) — see [What this deliberately does not do](#what-this-deliberately-does-not-do).
+| user | role |
+| --- | --- |
+| `alice` | Employee |
+| `dave` | Employee |
+| `bob` | Finance |
+| `Cloe` | Manager |
+
+`GET` acts as `alice` and `POST .../approve` acts as `Cloe`, unless the request picks another user with the `X-User-Id` header — see [What this deliberately does not do](#what-this-deliberately-does-not-do).
 
 ```bash
-# the owner reads their own draft -> 200
+# alice reads her own draft -> 200
 curl -i http://127.0.0.1:3000/invoices/invoice-1
 
-# someone else's pending invoice -> 403, not the owner
+# alice reads dave's pending invoice -> 403, she is not the owner
 curl -i http://127.0.0.1:3000/invoices/invoice-2
 
-# approve 7000 without MFA -> 403, above the limit
-curl -i -X POST http://127.0.0.1:3000/invoices/invoice-2/approve
+# alice reads her own archived invoice -> 403, only drafts are readable
+curl -i http://127.0.0.1:3000/invoices/invoice-3
 
-# approve 7000 with MFA -> 200
+# bob (Finance) approves 7000 without MFA -> 403, above the limit
+curl -i -X POST -H 'X-User-Id: bob' http://127.0.0.1:3000/invoices/invoice-2/approve
+
+# Cloe (Manager) approves 7000 with MFA -> 200
 curl -i -X POST -H 'X-MFA-Verified: true' http://127.0.0.1:3000/invoices/invoice-2/approve
 
 # the very same call again -> 403, the invoice is no longer pending
 curl -i -X POST -H 'X-MFA-Verified: true' http://127.0.0.1:3000/invoices/invoice-2/approve
+
+# an unknown acting user -> 401
+curl -i -X POST -H 'X-User-Id: zbyszek' http://127.0.0.1:3000/invoices/invoice-2/approve
 ```
 
 ## Tests
 
 ```bash
-cargo test                       # 7 unit tests driving the Cedar engine from Rust
+cargo test                       # 9 unit tests driving the Cedar engine from Rust
 
 cedar validate --schema ./policies/schema.cedarschema \
                --policies ./policies/invoices.cedar \
@@ -90,7 +104,7 @@ Both Cedar steps, plus `cargo fmt --check`, `cargo check` and `cargo test`, run 
 ## What this deliberately does not do
 
 - **No database.** Invoices live in an in-memory `HashMap` and are re-seeded on every start.
-- **No real identity provider.** No JWT, no sessions: the acting user is hard-coded per handler (`alice` for reads, `manager-1` for approvals). `X-MFA-Verified` is a plain header anyone can set with `curl` — it shows how request context reaches the policy, it does not prove anything.
+- **No real identity provider.** No JWT, no sessions: the acting user comes from an `X-User-Id` header (defaulting to `alice` for reads and `Cloe` for approvals) and `X-MFA-Verified` is a second plain header anyone can set with `curl`. Unknown ids get a `401` from the handler. Both headers show how identity and request context reach the policy; neither proves anything.
 - **No policies for `create` and `delete`.** Both actions exist in the schema; with no `permit`, Cedar denies them by default.
 - **`status` and `role` are plain strings** in the schema: a wrong attribute *name* fails validation, a wrong *value* (`"pendng"`) does not.
 - **No audit log, persistence or rate limiting.** Policies are re-read from disk on every request.
