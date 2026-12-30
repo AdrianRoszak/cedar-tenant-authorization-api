@@ -36,6 +36,17 @@ async fn main() {
         },
     );
 
+    invoices.insert(
+        "invoice-2".to_string(),
+        Invoice {
+            id: "invoice-2".to_string(),
+            tenant_id: "tenant-a".to_string(),
+            owner: "bob".to_string(),
+            amount: 7000,
+            status: InvoiceStatus::Pending,
+        },
+    );
+
     let state = AppState {
         invoices: Arc::new(RwLock::new(invoices)),
     };
@@ -92,6 +103,7 @@ async fn get_invoice(
 async fn approve_invoice(
     axum::extract::State(state): axum::extract::State<AppState>,
     Path(id): Path<String>,
+    headers: axum::http::HeaderMap,
 ) -> impl IntoResponse {
     let user = User {
         id: "manager-1".to_string(),
@@ -109,11 +121,12 @@ async fn approve_invoice(
 
     let mut invoice = existing.clone();
 
-    if !matches!(invoice.status, InvoiceStatus::Pending) {
-        return StatusCode::CONFLICT.into_response();
-    }
+    let mfa_verified = headers
+        .get("x-mfa-verified")
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| value.eq_ignore_ascii_case("true"));
 
-    match authorization::authorize_invoice(&user, &invoice, "approve", false) {
+    match authorization::authorize_invoice(&user, &invoice, "approve", mfa_verified) {
         Ok(true) => {
             invoice.status = InvoiceStatus::Approved;
             invoices.insert(id.clone(), invoice.clone());

@@ -100,5 +100,73 @@
     "decision": "deny",
     "num_errors": 0,
     "reason": []
+  },
+    {
+    "name": "approval of an archived invoice is denied",
+    "request": {
+      "principal": "ExpenseApproval::User::\"manager-1\"",
+      "action": "ExpenseApproval::Action::\"approve\"",
+      "resource": "ExpenseApproval::Invoice::\"invoice-4\"",
+      "context": {"mfa_verified": false}
+    },
+    "entities": [
+      {
+        "uid": {"type": "ExpenseApproval::User", "id": "manager-1"},
+        "attrs": {
+          "tenant_id": "tenant-a",
+          "role": "Manager",
+          "suspended": false,
+          "department": "Finance"
+        },
+        "parents": []
+      },
+      {
+        "uid": {"type": "ExpenseApproval::Invoice", "id": "invoice-4"},
+        "attrs": {
+          "tenant_id": "tenant-a",
+          "owner": {"__entity": {"type": "ExpenseApproval::User", "id": "alice"}},
+          "amount": 100,
+          "status": "archived"
+        },
+        "parents": []
+      }
+    ],
+    "decision": "deny",
+    "num_errors": 0,
+    "reason": []
+  },
+  {
+    "name": "approval above the limit with MFA verified is allowed",
+    "request": {
+      "principal": "ExpenseApproval::User::\"manager-1\"",
+      "action": "ExpenseApproval::Action::\"approve\"",
+      "resource": "ExpenseApproval::Invoice::\"invoice-5\"",
+      "context": {"mfa_verified": true}
+    },
+    "entities": [
+      {
+        "uid": {"type": "ExpenseApproval::User", "id": "manager-1"},
+        "attrs": {
+          "tenant_id": "tenant-a",
+          "role": "Manager",
+          "suspended": false,
+          "department": "Finance"
+        },
+        "parents": []
+      },
+      {
+        "uid": {"type": "ExpenseApproval::Invoice", "id": "invoice-5"},
+        "attrs": {
+          "tenant_id": "tenant-a",
+          "owner": {"__entity": {"type": "ExpenseApproval::User", "id": "alice"}},
+          "amount": 7000,
+          "status": "pending"
+        },
+        "parents": []
+      }
+    ],
+    "decision": "allow",
+    "num_errors": 0,
+    "reason": ["manager-finance-approval"]
   }
 ]

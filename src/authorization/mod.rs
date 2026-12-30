@@ -224,6 +224,25 @@ mod tests {
 
         assert_eq!(result.unwrap(), false);
     }
+
+    #[test]
+    fn manager_can_approve_pending_invoice_above_limit_with_mfa() {
+        let user = User {
+            id: "manager-1".to_string(),
+            tenant_id: "tenant-a".to_string(),
+            role: UserRole::Manager,
+            suspended: false,
+            department: "Finance".to_string(),
+        };
+
+        let mut invoice = test_invoice();
+        invoice.amount = 7000;
+        invoice.status = InvoiceStatus::Pending;
+
+        let result = authorize_invoice(&user, &invoice, "approve", true);
+
+        assert_eq!(result.unwrap(), true);
+    }
 }
 
 pub fn is_authorized(request: &Request, policies: &PolicySet, entities: &Entities) -> bool {
