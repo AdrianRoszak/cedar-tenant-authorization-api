@@ -1,0 +1,104 @@
+[
+  {
+    "name": "cross-tenant access is denied",
+    "request": {
+      "principal": "ExpenseApproval::User::\"alice\"",
+      "action": "ExpenseApproval::Action::\"read\"",
+      "resource": "ExpenseApproval::Invoice::\"invoice-1\"",
+      "context": {"mfa_verified": false}
+    },
+    "entities": [
+      {
+        "uid": {"type": "ExpenseApproval::User", "id": "alice"},
+        "attrs": {
+          "tenant_id": "tenant-a",
+          "role": "Employee",
+          "suspended": false,
+          "department": "Engineering"
+        },
+        "parents": []
+      },
+      {
+        "uid": {"type": "ExpenseApproval::Invoice", "id": "invoice-1"},
+        "attrs": {
+          "tenant_id": "tenant-b",
+          "owner": {"__entity": {"type": "ExpenseApproval::User", "id": "alice"}},
+          "amount": 1000,
+          "status": "draft"
+        },
+        "parents": []
+      }
+    ],
+    "decision": "deny",
+    "num_errors": 0,
+    "reason": ["cross-tenant"]
+  },
+  {
+    "name": "suspended owner is denied",
+    "request": {
+      "principal": "ExpenseApproval::User::\"alice\"",
+      "action": "ExpenseApproval::Action::\"read\"",
+      "resource": "ExpenseApproval::Invoice::\"invoice-2\"",
+      "context": {"mfa_verified": false}
+    },
+    "entities": [
+      {
+        "uid": {"type": "ExpenseApproval::User", "id": "alice"},
+        "attrs": {
+          "tenant_id": "tenant-a",
+          "role": "Employee",
+          "suspended": true,
+          "department": "Engineering"
+        },
+        "parents": []
+      },
+      {
+        "uid": {"type": "ExpenseApproval::Invoice", "id": "invoice-2"},
+        "attrs": {
+          "tenant_id": "tenant-a",
+          "owner": {"__entity": {"type": "ExpenseApproval::User", "id": "alice"}},
+          "amount": 1000,
+          "status": "draft"
+        },
+        "parents": []
+      }
+    ],
+    "decision": "deny",
+    "num_errors": 0,
+    "reason": ["suspended-user"]
+  },
+  {
+    "name": "approval above limit without MFA is denied",
+    "request": {
+      "principal": "ExpenseApproval::User::\"manager-1\"",
+      "action": "ExpenseApproval::Action::\"approve\"",
+      "resource": "ExpenseApproval::Invoice::\"invoice-3\"",
+      "context": {"mfa_verified": false}
+    },
+    "entities": [
+      {
+        "uid": {"type": "ExpenseApproval::User", "id": "manager-1"},
+        "attrs": {
+          "tenant_id": "tenant-a",
+          "role": "Manager",
+          "suspended": false,
+          "department": "Finance"
+        },
+        "parents": []
+      },
+      {
+        "uid": {"type": "ExpenseApproval::Invoice", "id": "invoice-3"},
+        "attrs": {
+          "tenant_id": "tenant-a",
+          "owner": {"__entity": {"type": "ExpenseApproval::User", "id": "manager-1"}},
+          "amount": 7000,
+          "status": "pending"
+        },
+        "parents": []
+      }
+    ],
+    "decision": "deny",
+    "num_errors": 0,
+    "reason": []
+  }
+]
