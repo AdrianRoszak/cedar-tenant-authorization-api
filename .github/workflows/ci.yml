@@ -15,6 +15,24 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Install Cedar CLI
+        run: cargo install cedar-policy-cli --version 4.16 --locked
+
+      - name: Validate Cedar policies
+        run: |
+          cedar validate \
+            --schema ./policies/schema.cedarschema \
+            --policies ./policies/invoices.cedar \
+            --validation-mode strict \
+            --deny-warnings
+
+      - name: Run Cedar policy tests
+        run: |
+          cedar run-tests \
+            --schema policies/schema.cedarschema \
+            --policies policies/invoices.cedar \
+            --tests tests/authorization_tests.json
+
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
