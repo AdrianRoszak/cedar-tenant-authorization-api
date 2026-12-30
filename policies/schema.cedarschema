@@ -1,0 +1,55 @@
+namespace ExpenseApproval {
+    entity User = {
+        tenant_id: String,
+        role: String,
+        suspended: Bool,
+        department: String
+    };
+
+    entity Invoice = {
+        tenant_id: String,
+        owner: User,
+        amount: Long,
+        status: String
+    };
+
+    action read appliesTo {
+        principal: [User],
+        resource: [Invoice],
+        context: {
+            mfa_verified: Bool
+        }
+    };
+
+    action create appliesTo {
+        principal: [User],
+        resource: [Invoice],
+        context: {
+            mfa_verified: Bool
+        }
+    };
+
+    action edit appliesTo {
+        principal: [User],
+        resource: [Invoice],
+        context: {
+            mfa_verified: Bool
+        }
+    };
+
+    action approve appliesTo {
+        principal: [User],
+        resource: [Invoice],
+        context: {
+            mfa_verified: Bool
+        }
+    };
+
+    action delete appliesTo {
+        principal: [User],
+        resource: [Invoice],
+        context: {
+            mfa_verified: Bool
+        }
+    };
+}
