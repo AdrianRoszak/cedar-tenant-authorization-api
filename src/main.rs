@@ -173,7 +173,7 @@ async fn approve_invoice(
     Path(id): Path<String>,
     headers: axum::http::HeaderMap,
 ) -> impl IntoResponse {
-    let Some(user) = acting_user(&state, &headers, "Cloe") else {
+    let Some(user) = acting_user(&state, &headers, "cloe") else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
 

@@ -58,9 +58,9 @@ Seeded data:
 | `alice` | Employee |
 | `dave` | Employee |
 | `bob` | Finance |
-| `Cloe` | Manager |
+| `cloe` | Manager |
 
-`GET` acts as `alice` and `POST .../approve` acts as `Cloe`, unless the request picks another user with the `X-User-Id` header — see [What this deliberately does not do](#what-this-deliberately-does-not-do).
+`GET` acts as `alice` and `POST .../approve` acts as `cloe`, unless the request picks another user with the `X-User-Id` header — see [What this deliberately does not do](#what-this-deliberately-does-not-do).
 
 ```bash
 # alice reads her own draft -> 200
@@ -75,7 +75,7 @@ curl -i http://127.0.0.1:3000/invoices/invoice-3
 # bob (Finance) approves 7000 without MFA -> 403, above the limit
 curl -i -X POST -H 'X-User-Id: bob' http://127.0.0.1:3000/invoices/invoice-2/approve
 
-# Cloe (Manager) approves 7000 with MFA -> 200
+# cloe (Manager) approves 7000 with MFA -> 200
 curl -i -X POST -H 'X-MFA-Verified: true' http://127.0.0.1:3000/invoices/invoice-2/approve
 
 # the very same call again -> 403, the invoice is no longer pending
@@ -104,7 +104,7 @@ Both Cedar steps, plus `cargo fmt --check`, `cargo check` and `cargo test`, run 
 ## What this deliberately does not do
 
 - **No database.** Invoices live in an in-memory `HashMap` and are re-seeded on every start.
-- **No real identity provider.** No JWT, no sessions: the acting user comes from an `X-User-Id` header (defaulting to `alice` for reads and `Cloe` for approvals) and `X-MFA-Verified` is a second plain header anyone can set with `curl`. Unknown ids get a `401` from the handler. Both headers show how identity and request context reach the policy; neither proves anything.
+- **No real identity provider.** No JWT, no sessions: the acting user comes from an `X-User-Id` header (defaulting to `alice` for reads and `cloe` for approvals) and `X-MFA-Verified` is a second plain header anyone can set with `curl`. Unknown ids get a `401` from the handler. Both headers show how identity and request context reach the policy; neither proves anything.
 - **No policies for `create` and `delete`.** Both actions exist in the schema; with no `permit`, Cedar denies them by default.
 - **`status` and `role` are plain strings** in the schema: a wrong attribute *name* fails validation, a wrong *value* (`"pendng"`) does not.
 - **No audit log, persistence or rate limiting.** Policies are re-read from disk on every request.
