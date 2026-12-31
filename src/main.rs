@@ -24,6 +24,18 @@ struct AppState {
 
 #[tokio::main]
 async fn main() {
+    let app = build_app(seed_state());
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:3000")
+        .await
+        .unwrap();
+
+    println!("Server running on http://127.0.0.1:3000");
+
+    axum::serve(listener, app).await.unwrap();
+}
+
+fn seed_state() -> AppState {
     let mut invoices = HashMap::new();
 
     invoices.insert(
@@ -104,24 +116,18 @@ async fn main() {
         },
     );
 
-    let state = AppState {
+    AppState {
         invoices: Arc::new(RwLock::new(invoices)),
         users: Arc::new(users),
-    };
+    }
+}
 
-    let app = Router::new()
+fn build_app(state: AppState) -> Router {
+    Router::new()
         .route("/health", get(health_check))
         .route("/invoices/{id}", get(get_invoice))
         .route("/invoices/{id}/approve", post(approve_invoice))
-        .with_state(state);
-
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:3000")
-        .await
-        .unwrap();
-
-    println!("Server running on http://127.0.0.1:3000");
-
-    axum::serve(listener, app).await.unwrap();
+        .with_state(state)
 }
 
 async fn health_check() -> &'static str {
@@ -225,5 +231,80 @@ async fn approve_invoice(
             eprintln!("Authorization error: {error}");
             StatusCode::INTERNAL_SERVER_ERROR.into_response()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::body::Body;
+    use axum::http::Request;
+    use tower::ServiceExt;
+
+    async fn status(request: Request<Body>) -> StatusCode {
+        build_app(seed_state())
+            .oneshot(request)
+            .await
+            .unwrap()
+            .status()
+    }
+
+    fn get(uri: &str) -> Request<Body> {
+        Request::builder().uri(uri).body(Body::empty()).unwrap()
+    }
+
+    fn post(uri: &str, headers: &[(&str, &str)]) -> Request<Body> {
+        let mut builder = Request::builder().method("POST").uri(uri);
+
+        for (name, value) in headers {
+            builder = builder.header(*name, *value);
+        }
+
+        builder.body(Body::empty()).unwrap()
+    }
+
+    #[tokio::test]
+    async fn owner_reads_own_draft() {
+        assert_eq!(status(get("/invoices/invoice-1")).await, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn reading_someone_elses_invoice_is_forbidden() {
+        assert_eq!(
+            status(get("/invoices/invoice-2")).await,
+            StatusCode::FORBIDDEN
+        );
+    }
+
+    #[tokio::test]
+    async fn unknown_user_is_unauthorized() {
+        let request = Request::builder()
+            .uri("/invoices/invoice-1")
+            .header("x-user-id", "zbyszek")
+            .body(Body::empty())
+            .unwrap();
+
+        assert_eq!(status(request).await, StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn approve_defaults_to_cloe_and_succeeds_with_mfa() {
+        let request = post("/invoices/invoice-2/approve", &[("x-mfa-verified", "true")]);
+
+        assert_eq!(status(request).await, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn approve_without_mfa_is_forbidden() {
+        let request = post("/invoices/invoice-2/approve", &[]);
+
+        assert_eq!(status(request).await, StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
+    async fn approving_a_missing_invoice_is_not_found() {
+        let request = post("/invoices/nope/approve", &[]);
+
+        assert_eq!(status(request).await, StatusCode::NOT_FOUND);
     }
 }
