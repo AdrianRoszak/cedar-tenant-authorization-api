@@ -1,0 +1,18 @@
+min_version: 2.0.0
+
+pre-commit:
+  jobs:
+  - name: format rust
+    run: cargo fmt --all
+    stage_fixed: true
+
+pre-push:
+  parallel: true
+  jobs:
+  - name: rust tests
+    run: cargo test
+  - name: cedar validate
+    run: cedar validate --schema ./policies/schema.cedarschema --policies ./policies/invoices.cedar --validation-mode strict --deny-warnings
+  - name: cedar policy tests
+    run: cedar run-tests --schema policies/schema.cedarschema --policies policies/invoices.cedar --tests tests/authorization_tests.json
+    

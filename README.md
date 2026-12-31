@@ -101,6 +101,15 @@ cedar run-tests --schema policies/schema.cedarschema \
 
 Both Cedar steps, plus `cargo fmt --check`, `cargo check` and `cargo test`, run on every pull request in `.github/workflows/ci.yml`.
 
+## Git hooks
+
+`lefthook.yml` formats the code on every commit and runs the suites on every push, so the CI checks fail locally first:
+
+```bash
+brew install lefthook   # once per machine
+lefthook install        # once per clone — hooks are not cloned with the repository
+```
+
 ## What this deliberately does not do
 
 - **No database.** Invoices live in an in-memory `HashMap` and are re-seeded on every start.
