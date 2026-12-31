@@ -159,8 +159,15 @@ async fn get_invoice(
     let invoice = invoice.clone();
 
     match authorization::authorize_invoice(&user, &invoice, "read", false) {
-        Ok(true) => (StatusCode::OK, Json(invoice)).into_response(),
-        Ok(false) => StatusCode::FORBIDDEN.into_response(),
+        Ok(result) if result.allowed => (StatusCode::OK, Json(invoice)).into_response(),
+        Ok(result) => {
+            eprintln!(
+                "denied read of {} for {}: {:?}",
+                invoice.id, user.id, result.reason
+            );
+            StatusCode::FORBIDDEN.into_response()
+        }
+
         Err(error) => {
             eprintln!("Authorization error: {error}");
             StatusCode::INTERNAL_SERVER_ERROR.into_response()
@@ -191,7 +198,7 @@ async fn approve_invoice(
         .is_some_and(|value| value.eq_ignore_ascii_case("true"));
 
     match authorization::authorize_invoice(&user, &invoice, "approve", mfa_verified) {
-        Ok(true) => {
+        Ok(result) if result.allowed => {
             invoice.status = InvoiceStatus::Approved;
             invoices.insert(id.clone(), invoice.clone());
 
@@ -206,7 +213,13 @@ async fn approve_invoice(
                 .into_response()
         }
 
-        Ok(false) => StatusCode::FORBIDDEN.into_response(),
+        Ok(result) => {
+            eprintln!(
+                "denied approve of {} for {}: {:?}",
+                invoice.id, user.id, result.reason
+            );
+            StatusCode::FORBIDDEN.into_response()
+        }
 
         Err(error) => {
             eprintln!("Authorization error: {error}");

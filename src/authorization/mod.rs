@@ -7,6 +7,11 @@ use crate::models::invoice::{Invoice, InvoiceStatus};
 use crate::models::user::{User, UserRole};
 use serde_json::json;
 
+pub struct AuthorizationResult {
+    pub allowed: bool,
+    pub reason: Vec<String>,
+}
+
 pub fn load_policies() -> Result<PolicySet, String> {
     let policy_path = Path::new("policies/invoices.cedar");
 
@@ -115,7 +120,7 @@ pub fn authorize_invoice(
     invoice: &Invoice,
     action: &str,
     mfa_verified: bool,
-) -> Result<bool, String> {
+) -> Result<AuthorizationResult, String> {
     let policies = load_policies()?;
     let entities = build_entities(user, invoice)?;
 
@@ -162,7 +167,7 @@ mod tests {
 
         let result = authorize_invoice(&user, &invoice, "read", false);
 
-        assert_eq!(result.unwrap(), true);
+        assert_eq!(result.unwrap().allowed, true);
     }
 
     #[test]
@@ -174,7 +179,7 @@ mod tests {
 
         let result = authorize_invoice(&user, &invoice, "read", false);
 
-        assert_eq!(result.unwrap(), false);
+        assert_eq!(result.unwrap().allowed, false);
     }
 
     #[test]
@@ -186,7 +191,7 @@ mod tests {
 
         let result = authorize_invoice(&user, &invoice, "read", false);
 
-        assert_eq!(result.unwrap(), false);
+        assert_eq!(result.unwrap().allowed, false);
     }
 
     #[test]
@@ -204,7 +209,7 @@ mod tests {
 
         let result = authorize_invoice(&user, &invoice, "approve", false);
 
-        assert_eq!(result.unwrap(), false);
+        assert_eq!(result.unwrap().allowed, false);
     }
 
     #[test]
@@ -222,7 +227,7 @@ mod tests {
 
         let result = authorize_invoice(&user, &invoice, "approve", false);
 
-        assert_eq!(result.unwrap(), false);
+        assert_eq!(result.unwrap().allowed, false);
     }
 
     #[test]
@@ -241,7 +246,7 @@ mod tests {
 
         let result = authorize_invoice(&user, &invoice, "approve", true);
 
-        assert_eq!(result.unwrap(), true);
+        assert_eq!(result.unwrap().allowed, true);
     }
 
     #[test]
@@ -260,7 +265,7 @@ mod tests {
 
         let result = authorize_invoice(&user, &invoice, "approve", false);
 
-        assert_eq!(result.unwrap(), true);
+        assert_eq!(result.unwrap().allowed, true);
     }
 
     #[test]
@@ -278,14 +283,27 @@ mod tests {
 
         let result = authorize_invoice(&user, &invoice, "approve", false);
 
-        assert_eq!(result.unwrap(), false);
+        assert_eq!(result.unwrap().allowed, false);
     }
 }
 
-pub fn is_authorized(request: &Request, policies: &PolicySet, entities: &Entities) -> bool {
+pub fn is_authorized(
+    request: &Request,
+    policies: &PolicySet,
+    entities: &Entities,
+) -> AuthorizationResult {
     let authorizer = Authorizer::new();
 
     let response = authorizer.is_authorized(request, policies, entities);
 
-    response.decision() == Decision::Allow
+    let reason = response
+        .diagnostics()
+        .reason()
+        .map(|policy_id| policy_id.to_string())
+        .collect();
+
+    AuthorizationResult {
+        allowed: response.decision() == Decision::Allow,
+        reason,
+    }
 }
