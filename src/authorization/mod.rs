@@ -285,6 +285,26 @@ mod tests {
 
         assert_eq!(result.unwrap().allowed, false);
     }
+
+    #[test]
+    fn finance_cannot_approve_own_invoice() {
+        let user = User {
+            id: "bob".to_string(),
+            tenant_id: "tenant-a".to_string(),
+            role: UserRole::Finance,
+            suspended: false,
+            department: "Finance".to_string(),
+        };
+
+        let mut invoice = test_invoice();
+        invoice.owner = "bob".to_string();
+        invoice.status = InvoiceStatus::Pending;
+
+        let result = authorize_invoice(&user, &invoice, "approve", true).unwrap();
+
+        assert_eq!(result.allowed, false);
+        assert!(result.reason.contains(&"no-self-approval".to_string()));
+    }
 }
 
 pub fn is_authorized(
@@ -299,7 +319,13 @@ pub fn is_authorized(
     let reason = response
         .diagnostics()
         .reason()
-        .map(|policy_id| policy_id.to_string())
+        .map(|policy_id| {
+            policies
+                .policy(policy_id)
+                .and_then(|policy| policy.annotation("id"))
+                .map(|name| name.to_string())
+                .unwrap_or_else(|| policy_id.to_string())
+        })
         .collect();
 
     AuthorizationResult {

@@ -90,7 +90,7 @@
         "uid": {"type": "ExpenseApproval::Invoice", "id": "invoice-3"},
         "attrs": {
           "tenant_id": "tenant-a",
-          "owner": {"__entity": {"type": "ExpenseApproval::User", "id": "manager-1"}},
+          "owner": {"__entity": {"type": "ExpenseApproval::User", "id": "alice"}},
           "amount": 7000,
           "status": "pending"
         },
@@ -168,5 +168,39 @@
     "decision": "allow",
     "num_errors": 0,
     "reason": ["manager-finance-approval"]
+  },
+  {
+    "name": "approving your own invoice is denied",
+    "request": {
+      "principal": "ExpenseApproval::User::\"bob\"",
+      "action": "ExpenseApproval::Action::\"approve\"",
+      "resource": "ExpenseApproval::Invoice::\"invoice-6\"",
+      "context": {"mfa_verified": true}
+    },
+    "entities": [
+      {
+        "uid": {"type": "ExpenseApproval::User", "id": "bob"},
+        "attrs": {
+          "tenant_id": "tenant-a",
+          "role": "Finance",
+          "suspended": false,
+          "department": "Finance"
+        },
+        "parents": []
+      },
+      {
+        "uid": {"type": "ExpenseApproval::Invoice", "id": "invoice-6"},
+        "attrs": {
+          "tenant_id": "tenant-a",
+          "owner": {"__entity": {"type": "ExpenseApproval::User", "id": "bob"}},
+          "amount": 1000,
+          "status": "pending"
+        },
+        "parents": []
+      }
+    ],
+    "decision": "deny",
+    "num_errors": 0,
+    "reason": ["no-self-approval"]
   }
 ]

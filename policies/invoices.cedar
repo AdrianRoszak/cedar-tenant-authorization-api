@@ -26,3 +26,11 @@ when
   (principal.role == "Manager" || principal.role == "Finance") &&
   (resource.amount <= 5000 || context.mfa_verified)
 };
+
+@id("no-self-approval")
+forbid (
+  principal,
+  action == ExpenseApproval::Action::"approve",
+  resource
+)
+when { resource.owner == principal };
